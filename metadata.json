@@ -1,0 +1,8 @@
+{
+  "name": "Ayah Motion",
+  "description": "An editorial video studio for turning Qur'anic ayah reflections into contemplative, cinema-grade animated films.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
