@@ -3,6 +3,7 @@ import {
   QariReciter,
   ReflectionProject,
   ThemePalette,
+  UnlimitedVoiceOption,
   VideoSettings,
   VoiceAgentOption,
 } from '../types/reflection';
@@ -108,6 +109,23 @@ export const VOICE_AGENTS: VoiceAgentOption[] = [
   { id: 'Puck', name: 'Puck (Male)', tone: 'Clear, expressive storyteller' },
 ];
 
+export const UNLIMITED_ENGLISH_VOICES: UnlimitedVoiceOption[] = [
+  { id: 'en-US-AndrewNeural', name: 'Andrew (Male · US)', tone: 'Warm, expressive storyteller' },
+  { id: 'en-US-ChristopherNeural', name: 'Christopher (Male · US)', tone: 'Deep, steady documentary narrator' },
+  { id: 'en-GB-RyanNeural', name: 'Ryan (Male · UK)', tone: 'Calm, poised British voice' },
+  { id: 'en-AU-WilliamMultilingualNeural', name: 'William (Male · AU)', tone: 'Gentle, grounded tone' },
+  { id: 'en-US-AvaNeural', name: 'Ava (Female · US)', tone: 'Warm, clear reflective narrator' },
+  { id: 'en-US-JennyNeural', name: 'Jenny (Female · US)', tone: 'Gentle, natural storytelling' },
+  { id: 'en-GB-SoniaNeural', name: 'Sonia (Female · UK)', tone: 'Soft, serene British clarity' },
+];
+
+export const UNLIMITED_URDU_VOICES: UnlimitedVoiceOption[] = [
+  { id: 'ur-PK-AsadNeural', name: 'Asad (Male · Pakistan)', tone: 'Deep, eloquent Urdu narrator' },
+  { id: 'ur-IN-SalmanNeural', name: 'Salman (Male · Clear)', tone: 'Calm, measured Urdu storyteller' },
+  { id: 'ur-PK-UzmaNeural', name: 'Uzma (Female · Pakistan)', tone: 'Warm, gentle Urdu clarity' },
+  { id: 'ur-IN-GulNeural', name: 'Gul (Female · Serene)', tone: 'Soft, expressive Urdu narrator' },
+];
+
 export const SAMPLE_REFLECTIONS: ReflectionProject[] = [
   {
     id: 'sample-ash-sharh',
@@ -171,6 +189,8 @@ export const DEFAULT_VIDEO_SETTINGS: VideoSettings = {
   narrationLanguage: 'en',
   aiVoiceEngine: 'unlimited',
   unlimitedAccent: 'en',
+  unlimitedEnglishVoiceId: 'en-US-AndrewNeural',
+  unlimitedUrduVoiceId: 'ur-PK-AsadNeural',
   unlimitedSpeed: 0.95,
   narrationVoiceName: 'Charon',
   narrationStyle: '',

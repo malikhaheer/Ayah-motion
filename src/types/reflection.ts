@@ -23,6 +23,25 @@ export type AiVoiceEngine = 'unlimited' | 'gemini';
 
 export type UnlimitedAccent = 'en' | 'en-GB' | 'en-AU';
 
+export type UnlimitedVoiceId =
+  | 'ur-PK-AsadNeural'
+  | 'ur-IN-SalmanNeural'
+  | 'ur-PK-UzmaNeural'
+  | 'ur-IN-GulNeural'
+  | 'en-US-AndrewNeural'
+  | 'en-US-ChristopherNeural'
+  | 'en-GB-RyanNeural'
+  | 'en-AU-WilliamMultilingualNeural'
+  | 'en-US-AvaNeural'
+  | 'en-US-JennyNeural'
+  | 'en-GB-SoniaNeural';
+
+export interface UnlimitedVoiceOption {
+  id: UnlimitedVoiceId;
+  name: string;
+  tone: string;
+}
+
 export type GeminiVoiceName = 'Kore' | 'Charon' | 'Zephyr' | 'Puck' | 'Fenrir';
 
 export type SpeechReadScope = 'ayah-and-reflection' | 'ayah-only' | 'reflection-only';
@@ -91,6 +110,8 @@ export interface VideoSettings {
   narrationLanguage: NarrationLanguage;
   aiVoiceEngine: AiVoiceEngine;
   unlimitedAccent: UnlimitedAccent;
+  unlimitedEnglishVoiceId: UnlimitedVoiceId;
+  unlimitedUrduVoiceId: UnlimitedVoiceId;
   unlimitedSpeed: number;
   narrationVoiceName: GeminiVoiceName;
   narrationStyle: string;

@@ -9,7 +9,12 @@ import {
   Upload,
   Volume2,
 } from 'lucide-react';
-import { QARI_RECITERS, VOICE_AGENTS } from '../data/presets';
+import {
+  QARI_RECITERS,
+  UNLIMITED_ENGLISH_VOICES,
+  UNLIMITED_URDU_VOICES,
+  VOICE_AGENTS,
+} from '../data/presets';
 import {
   fetchQuranAyahAndRecitation,
   generateBatchedNaturalVoiceovers,
@@ -34,7 +39,7 @@ import {
   ReflectionProject,
   SceneBeat,
   SpeechReadScope,
-  UnlimitedAccent,
+  UnlimitedVoiceId,
   UploadedAudioTrack,
   VideoSettings,
 } from '../types/reflection';
@@ -218,11 +223,17 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
         setAiVoiceProgress(`Generating ${completed} / ${total} scenes...`);
       };
 
+      const unlimitedVoiceId =
+        settings.narrationLanguage === 'ur'
+          ? settings.unlimitedUrduVoiceId
+          : settings.unlimitedEnglishVoiceId;
+
       const clips =
         engine === 'unlimited'
           ? await generateUnlimitedVoiceovers({
               items: targetScenes.map((s) => ({ id: s.id, text: s.text })),
               language: settings.narrationLanguage,
+              voiceId: unlimitedVoiceId,
               accent: settings.unlimitedAccent,
               speed: settings.unlimitedSpeed,
               onProgress,
@@ -748,14 +759,14 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
                       </span>
                       <span className="text-[10px] text-[#D4AF37]">
                         {settings.aiVoiceEngine === 'unlimited'
-                          ? 'Zero cooldown · Unlimited'
+                          ? 'Zero cooldown · Male & Female'
                           : 'Gemini AI Studio'}
                       </span>
                     </div>
                     <div className="grid grid-cols-2 gap-1 p-1 bg-[#111116] border border-white/10 rounded-md">
                       {(
                         [
-                          { id: 'unlimited', label: 'Unlimited Voice' },
+                          { id: 'unlimited', label: 'Unlimited Neural' },
                           { id: 'gemini', label: 'Gemini Studio' },
                         ] as { id: AiVoiceEngine; label: string }[]
                       ).map((eng) => (
@@ -811,35 +822,36 @@ export const AudioPanel: React.FC<AudioPanelProps> = ({
                     </div>
 
                     {settings.aiVoiceEngine === 'unlimited' ? (
-                      settings.narrationLanguage === 'en' ? (
-                        <label className="block min-w-0">
-                          <span className="block text-[11px] text-zinc-400 mb-1">
-                            English Accent
-                          </span>
-                          <select
-                            value={settings.unlimitedAccent}
-                            onChange={(e) =>
-                              onUpdateSettings({
-                                unlimitedAccent: e.target.value as UnlimitedAccent,
-                              })
+                      <label className="block min-w-0">
+                        <span className="block text-[11px] text-zinc-400 mb-1">
+                          Speaking Voice (Male / Female)
+                        </span>
+                        <select
+                          value={
+                            settings.narrationLanguage === 'ur'
+                              ? settings.unlimitedUrduVoiceId
+                              : settings.unlimitedEnglishVoiceId
+                          }
+                          onChange={(e) => {
+                            const nextId = e.target.value as UnlimitedVoiceId;
+                            if (settings.narrationLanguage === 'ur') {
+                              onUpdateSettings({ unlimitedUrduVoiceId: nextId });
+                            } else {
+                              onUpdateSettings({ unlimitedEnglishVoiceId: nextId });
                             }
-                            className="w-full max-w-full px-2.5 py-1.5 text-xs bg-[#111116] border border-white/10 rounded-md text-zinc-100 truncate"
-                          >
-                            <option value="en">US English · Natural</option>
-                            <option value="en-GB">British English · Calm</option>
-                            <option value="en-AU">Australian English · Warm</option>
-                          </select>
-                        </label>
-                      ) : (
-                        <div className="flex flex-col justify-end min-w-0">
-                          <span className="block text-[11px] text-zinc-400 mb-1">
-                            Urdu Voice
-                          </span>
-                          <div className="px-2.5 py-1.5 text-xs bg-[#111116] border border-white/10 rounded-md text-zinc-200 truncate">
-                            Natural Urdu (اردو) · Unlimited
-                          </div>
-                        </div>
-                      )
+                          }}
+                          className="w-full max-w-full px-2.5 py-1.5 text-xs bg-[#111116] border border-white/10 rounded-md text-zinc-100 truncate"
+                        >
+                          {(settings.narrationLanguage === 'ur'
+                            ? UNLIMITED_URDU_VOICES
+                            : UNLIMITED_ENGLISH_VOICES
+                          ).map((v) => (
+                            <option key={v.id} value={v.id}>
+                              {v.name} · {v.tone}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
                     ) : (
                       <label className="block min-w-0">
                         <span className="block text-[11px] text-zinc-400 mb-1">

@@ -241,6 +241,22 @@ function formatGeminiApiError(err: unknown): {
 
   const ALLOWED_FREE_TTS_LANGS = new Set(['en', 'en-GB', 'en-AU', 'ur', 'ar']);
 
+  const ALLOWED_NEURAL_VOICES = new Set([
+    // Urdu Neural Voices (Male & Female)
+    'ur-PK-AsadNeural',
+    'ur-IN-SalmanNeural',
+    'ur-PK-UzmaNeural',
+    'ur-IN-GulNeural',
+    // English Neural Voices (Male & Female)
+    'en-US-AndrewNeural',
+    'en-US-ChristopherNeural',
+    'en-GB-RyanNeural',
+    'en-US-AvaNeural',
+    'en-US-JennyNeural',
+    'en-GB-SoniaNeural',
+    'en-AU-WilliamMultilingualNeural',
+  ]);
+
   function splitTextIntoTtsChunks(rawText: string, maxLen = 175): string[] {
     const normalized = rawText.replace(/\s+/g, ' ').trim();
     if (!normalized) return [];
@@ -308,12 +324,89 @@ function formatGeminiApiError(err: unknown): {
     return chunks;
   }
 
-  // 3a. Unlimited Zero-Cooldown English / Urdu / Arabic Voiceover Endpoint
+  async function synthesizeNeuralVoiceBuffer(
+    text: string,
+    voiceId: string,
+    rate: number
+  ): Promise<Buffer> {
+    const { MsEdgeTTS, OUTPUT_FORMAT } = await import('msedge-tts');
+    let lastErr: unknown;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const tts = new MsEdgeTTS();
+      try {
+        await tts.setMetadata(
+          voiceId,
+          OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3
+        );
+        const safeSsmlText = text
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+        const { audioStream } = tts.toStream(safeSsmlText, { rate });
+        const chunks: Buffer[] = [];
+        for await (const chunk of audioStream) {
+          chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+        }
+        const combined = Buffer.concat(chunks);
+        if (combined.length > 0) {
+          return combined;
+        }
+        throw new Error('Neural voice stream returned empty audio.');
+      } catch (err) {
+        lastErr = err;
+      } finally {
+        try {
+          tts.close();
+        } catch {
+          // ignore
+        }
+      }
+    }
+    throw lastErr instanceof Error ? lastErr : new Error('Neural TTS failed');
+  }
+
+  async function synthesizeFallbackTtsChunks(
+    text: string,
+    language: string,
+    speed: number
+  ): Promise<string[]> {
+    const chunks = splitTextIntoTtsChunks(text, 175);
+    const encodedChunks: string[] = [];
+    for (const chunk of chunks) {
+      const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=${encodeURIComponent(
+        language
+      )}&client=tw-ob&ttsspeed=${speed}&q=${encodeURIComponent(chunk)}`;
+
+      const upstream = await fetch(url, {
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+          Referer: 'https://translate.google.com/',
+        },
+      });
+
+      if (!upstream.ok) {
+        throw new Error(
+          `Voice synthesis service returned status ${upstream.status}. Please try again.`
+        );
+      }
+
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      if (buf.length === 0) {
+        throw new Error('Voice synthesis returned empty audio data.');
+      }
+      encodedChunks.push(buf.toString('base64'));
+    }
+    return encodedChunks;
+  }
+
+  // 3a. Unlimited Zero-Cooldown English / Urdu / Arabic Neural Voiceover Endpoint
   app.post('/api/free-tts', async (req, res) => {
     try {
       const body = req.body as {
         items?: Array<{ id?: string; text?: string }>;
         language?: string;
+        voiceId?: string;
         speed?: number;
       };
 
@@ -328,9 +421,21 @@ function formatGeminiApiError(err: unknown): {
       const language = ALLOWED_FREE_TTS_LANGS.has(String(body.language || 'en'))
         ? String(body.language)
         : 'en';
+      const defaultVoice =
+        language === 'ur'
+          ? 'ur-PK-AsadNeural'
+          : language === 'en-GB'
+            ? 'en-GB-RyanNeural'
+            : language === 'en-AU'
+              ? 'en-AU-WilliamMultilingualNeural'
+              : 'en-US-AndrewNeural';
+      const voiceId = ALLOWED_NEURAL_VOICES.has(String(body.voiceId || ''))
+        ? String(body.voiceId)
+        : defaultVoice;
+
       const rawSpeed = Number(body.speed);
       const speed = Number.isFinite(rawSpeed)
-        ? Math.max(0.5, Math.min(1.25, rawSpeed))
+        ? Math.max(0.65, Math.min(1.25, rawSpeed))
         : 0.95;
 
       let totalChars = 0;
@@ -351,44 +456,34 @@ function formatGeminiApiError(err: unknown): {
       }
 
       const clips: Record<string, string[]> = {};
-      const sceneTasks = cleanItems.map((item) => ({
-        id: item.id,
-        chunks: splitTextIntoTtsChunks(item.text, 175),
-      }));
 
-      // Process up to 5 scenes concurrently so 35-100+ scenes finish quickly
-      const CONCURRENCY = 5;
-      for (let i = 0; i < sceneTasks.length; i += CONCURRENCY) {
-        const slice = sceneTasks.slice(i, i + CONCURRENCY);
+      // Process up to 4 scenes concurrently with Neural TTS + seamless fallback
+      const CONCURRENCY = 4;
+      for (let i = 0; i < cleanItems.length; i += CONCURRENCY) {
+        const slice = cleanItems.slice(i, i + CONCURRENCY);
         const batchResults = await Promise.all(
-          slice.map(async (task) => {
-            const encodedChunks: string[] = [];
-            for (const chunk of task.chunks) {
-              const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=${encodeURIComponent(
-                language
-              )}&client=tw-ob&ttsspeed=${speed}&q=${encodeURIComponent(chunk)}`;
-
-              const upstream = await fetch(url, {
-                headers: {
-                  'User-Agent':
-                    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
-                  Referer: 'https://translate.google.com/',
-                },
-              });
-
-              if (!upstream.ok) {
-                throw new Error(
-                  `Voice synthesis service returned status ${upstream.status}. Please try again.`
+          slice.map(async (item) => {
+            try {
+              // Split long single scenes at 1200 chars for fast streaming synthesis
+              const neuralChunks = splitTextIntoTtsChunks(item.text, 1200);
+              const encodedChunks: string[] = [];
+              for (const chunk of neuralChunks) {
+                const mp3Buf = await synthesizeNeuralVoiceBuffer(
+                  chunk,
+                  voiceId,
+                  speed
                 );
+                encodedChunks.push(mp3Buf.toString('base64'));
               }
-
-              const buf = Buffer.from(await upstream.arrayBuffer());
-              if (buf.length === 0) {
-                throw new Error('Voice synthesis returned empty audio data.');
-              }
-              encodedChunks.push(buf.toString('base64'));
+              return { id: item.id, encodedChunks };
+            } catch {
+              const fallbackChunks = await synthesizeFallbackTtsChunks(
+                item.text,
+                language,
+                speed
+              );
+              return { id: item.id, encodedChunks: fallbackChunks };
             }
-            return { id: task.id, encodedChunks };
           })
         );
 

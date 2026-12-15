@@ -855,6 +855,7 @@ async function decodeBase64ToAudioBuffer(
 export async function generateUnlimitedVoiceovers(opts: {
   items: Array<{ id: string; text: string }>;
   language: NarrationLanguage;
+  voiceId?: string;
   accent?: UnlimitedAccent;
   speed?: number;
   onProgress?: (completed: number, total: number) => void;
@@ -867,12 +868,13 @@ export async function generateUnlimitedVoiceovers(opts: {
 
   const targetLang =
     opts.language === 'ur' ? 'ur' : opts.accent || 'en';
+  const voiceId = opts.voiceId?.trim() || '';
   const speed =
     typeof opts.speed === 'number' && Number.isFinite(opts.speed)
       ? Math.max(0.75, Math.min(1.2, opts.speed))
       : 0.95;
 
-  const cacheKey = `${targetLang}|${speed}|${cleanItems
+  const cacheKey = `${targetLang}|${voiceId}|${speed}|${cleanItems
     .map((it) => `${it.id}:${it.text}`)
     .join('\n')}`;
   const cached = unlimitedTtsCache.get(cacheKey);
@@ -901,6 +903,7 @@ export async function generateUnlimitedVoiceovers(opts: {
         body: JSON.stringify({
           items: batch,
           language: targetLang,
+          voiceId: voiceId || undefined,
           speed,
         }),
       });

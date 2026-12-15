@@ -25,7 +25,8 @@ import {
 
 const STORAGE_ACTIVE_KEY = 'ayah_motion_active_project_v1';
 const STORAGE_LIBRARY_KEY = 'ayah_motion_library_v1';
-const STORAGE_SETTINGS_KEY = 'ayah_motion_settings_v2';
+const STORAGE_SETTINGS_KEY = 'ayah_motion_settings_v3';
+const LEGACY_SETTINGS_KEY_V2 = 'ayah_motion_settings_v2';
 
 type StudioTab = 'manuscript' | 'atmosphere' | 'audio' | 'scenes';
 
@@ -59,13 +60,28 @@ function loadInitialLibrary(): ReflectionProject[] {
 
 function loadInitialSettings(): VideoSettings {
   try {
-    const raw = localStorage.getItem(STORAGE_SETTINGS_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<VideoSettings>;
+    const rawV3 = localStorage.getItem(STORAGE_SETTINGS_KEY);
+    if (rawV3) {
+      const parsed = JSON.parse(rawV3) as Partial<VideoSettings>;
       return {
         ...DEFAULT_VIDEO_SETTINGS,
         ...parsed,
         // Reset custom-image backdrop if no objectUrl exists after reload
+        backdrop:
+          parsed.backdrop === 'custom-image'
+            ? DEFAULT_VIDEO_SETTINGS.backdrop
+            : parsed.backdrop ?? DEFAULT_VIDEO_SETTINGS.backdrop,
+      };
+    }
+
+    const rawV2 = localStorage.getItem(LEGACY_SETTINGS_KEY_V2);
+    if (rawV2) {
+      const parsed = JSON.parse(rawV2) as Partial<VideoSettings>;
+      return {
+        ...DEFAULT_VIDEO_SETTINGS,
+        ...parsed,
+        // Migrate existing users off quota-limited Gemini onto Unlimited Neural Voices
+        aiVoiceEngine: 'unlimited',
         backdrop:
           parsed.backdrop === 'custom-image'
             ? DEFAULT_VIDEO_SETTINGS.backdrop
